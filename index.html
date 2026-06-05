@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>متتبع التدفق النقدي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #f4f3ef 0%, #ede9e3 100%);
+    font-family: 'Cairo', sans-serif;
+    direction: rtl;
+    color: #2c2c2c;
+    padding: 16px 8px 60px;
+  }
+  .header { text-align: center; margin-bottom: 16px; }
+  .header h1 { font-size: 20px; font-weight: 800; color: #2c2c2c; }
+  .header p { font-size: 11px; color: #999; margin-top: 4px; }
+  .tab-bar { display: flex; justify-content: center; gap: 4px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { padding: 7px 12px; border-radius: 22px; border: none; cursor: pointer; font-size: 11px; font-family: inherit; font-weight: 400; background: #e8e6e0; color: #777; transition: all 0.2s; }
+  .tab.active { font-weight: 700; background: #2c3e50; color: #fff; box-shadow: 0 2px 8px rgba(44,62,80,0.25); }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); margin-bottom: 12px; overflow: hidden; }
+  .section-header { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .section-header.income { background: #f0f7f4; border-bottom: 1px solid #d4ede4; }
+  .section-header.expense { background: #fdf4f4; border-bottom: 1px solid #f5cccc; }
+  .badge { padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+  .badge.income { background: #e0f2ea; color: #2a6b52; }
+  .badge.expense { background: #fde8e8; color: #8b3030; }
+  .icon-btn { background: none; border: none; cursor: pointer; padding: 2px 4px; font-size: 13px; color: #bbb; font-family: inherit; }
+  .add-btn { background: none; border-radius: 8px; padding: 5px 12px; font-size: 11px; cursor: pointer; font-family: inherit; }
+  .add-btn.green { border: 1px dashed #4a9e7e; color: #4a9e7e; }
+  .add-btn.red { border: 1px dashed #c96060; color: #c96060; }
+  .add-btn.red-lg { border: 1px dashed #c96060; color: #c96060; padding: 8px 18px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .net-card { border-radius: 12px; padding: 12px; text-align: center; }
+  .net-card.pos { background: #f0f7f4; border: 1px solid #c8e6d8; }
+  .net-card.neg { background: #fdf4f4; border: 1px solid #f5cccc; }
+  .net-label { font-size: 10px; color: #aaa; margin-bottom: 4px; }
+  .net-val { font-size: 16px; font-weight: 800; }
+  .net-val.pos { color: #2a6b52; }
+  .net-val.neg { color: #8b3030; }
+  input[type=text] { width: 90px; padding: 7px 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; font-family: inherit; background: #fafaf8; color: #2c2c2c; text-align: center; outline: none; }
+  input[type=text].small { width: 70px; padding: 5px 2px; font-size: 11px; }
+  .row-item { padding: 7px 14px 7px 20px; border-bottom: 1px solid #f5f5f3; display: flex; justify-content: space-between; align-items: center; }
+  .row-item-label { display: flex; align-items: center; gap: 4px; }
+  .salary-row { padding: 10px 14px; border-bottom: 1px solid #f0f7f4; display: flex; justify-content: space-between; align-items: center; }
+  .salary-row span { font-size: 13px; font-weight: 600; color: #444; }
+  .other-header { padding: 6px 14px 4px; background: #fafaf8; }
+  .other-header span { font-size: 11px; font-weight: 700; color: #2a6b52; }
+  .add-row { padding: 8px 14px; }
+  .progress-card { padding: 12px 14px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .weeks-grid { display: grid; grid-template-columns: repeat(4, 1fr) 1.2fr; }
+  .week-col { padding: 10px 6px; text-align: center; border-left: 1px solid #f0f0ee; }
+  .week-col.total { background: #f5f4f0; border-left: 2px solid #ddd; }
+  .week-col-label { font-size: 9px; color: #aaa; margin-bottom: 3px; font-weight: 600; }
+  .week-col-val { font-size: 12px; font-weight: 700; color: #8b3030; }
+  .week-col-net { font-size: 9px; margin-top: 2px; }
+  .table-wrapper { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  table.weekly { min-width: 600px; }
+  table.monthly { min-width: 380px; }
+  th { font-size: 10px; color: #aaa; padding: 6px 10px; font-weight: 600; text-align: right; background: #f9f9f7; }
+  th.center { text-align: center; font-size: 9px; color: #bbb; padding: 6px 4px; }
+  td { padding: 6px 10px; font-size: 11px; color: #555; }
+  td.center { text-align: center; font-size: 11px; color: #c96060; padding: 6px 4px; }
+  td.total-col { text-align: center; font-size: 12px; font-weight: 700; color: #8b3030; padding: 6px 8px; }
+  td.input-cell { padding: 4px 2px; text-align: center; }
+  tr.total-row { background: #fdf4f4; border-top: 1px solid #f5cccc; }
+  tr.total-row td { font-size: 11px; font-weight: 700; color: #8b3030; }
+  tr.total-row td.total-col { font-size: 12px; font-weight: 800; }
+  .cat-header-left { display: flex; align-items: center; gap: 6px; }
+  .cat-header-left span { font-size: 13px; font-weight: 700; color: #8b3030; }
+  .cat-header-right { display: flex; gap: 6px; align-items: center; }
+  .editable { cursor: pointer; border-bottom: 1px dashed transparent; transition: border-color 0.2s; }
+  .editable:hover { border-bottom-color: #8ca99b; }
+  .editable-input { border: none; border-bottom: 1px dashed #8ca99b; background: transparent; font-family: inherit; font-size: inherit; font-weight: inherit; color: inherit; outline: none; width: 110px; }
+  #save-indicator {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #2c3e50; color: #fff; padding: 6px 18px; border-radius: 20px;
+    font-size: 11px; font-family: 'Cairo', sans-serif; font-weight: 600;
+    opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 999;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+  #save-indicator.show { opacity: 1; }
+  .action-btns-row { display: flex; gap: 10px; justify-content: center; padding: 14px 14px 6px; }
+  .action-btn { flex: 1; max-width: 160px; padding: 10px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; border: none; transition: opacity 0.2s; }
+  .action-btn:active { opacity: 0.75; }
+  .action-btn.export { background: #2c3e50; color: #fff; }
+  .action-btn.clear  { background: #fde8e8; color: #8b3030; border: 1px solid #f5cccc; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: #fff; border-radius: 16px; padding: 24px 20px; max-width: 320px; width: 90%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+  .modal-box h3 { font-size: 15px; font-weight: 800; margin-bottom: 8px; color: #2c2c2c; }
+  .modal-box p  { font-size: 12px; color: #888; margin-bottom: 20px; line-height: 1.6; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btns button { flex: 1; padding: 10px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .modal-btns .confirm { background: #c96060; color: #fff; }
+  .modal-btns .cancel  { background: #f0f0ee; color: #555; }
+</style>
+</head>
+<body>
+
+<div id="save-indicator">&#x2713; تم الحفظ</div>
+
+<div class="modal-overlay" id="clear-modal">
+  <div class="modal-box">
+    <h3>&#x1F5D1; مسح جميع البيانات؟</h3>
+    <p>سيتم حذف كل الأرقام والتصنيفات بشكل نهائي ولا يمكن التراجع عن هذا الإجراء.</p>
+    <div class="modal-btns">
+      <button class="confirm" onclick="confirmClear()">مسح الكل</button>
+      <button class="cancel"  onclick="closeModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addcat-modal">
+  <div class="modal-box">
+    <h3>➕ إضافة تصنيف جديد</h3>
+    <p>اختر نوع التصنيف الجديد:</p>
+    <div class="modal-btns" style="flex-direction:column;gap:8px;">
+      <button class="confirm" style="background:#c96060" onclick="addCatWithBoxes(1)">📦 مربع واحد (إجمالي)</button>
+      <button class="confirm" style="background:#2c3e50" onclick="addCatWithBoxes(7)">📅 7 مربعات (يومي)</button>
+      <button class="cancel" onclick="closeAddCatModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="header">
+  <h1>&#x1F4CA; متتبع التدفق النقدي</h1>
+  <p id="subtitle-month">— انقر على أي اسم لتعديله</p>
+</div>
+
+<div class="tab-bar">
+  <button class="tab active" onclick="switchTab('w0')">أسبوع ١</button>
+  <button class="tab" onclick="switchTab('w1')">أسبوع ٢</button>
+  <button class="tab" onclick="switchTab('w2')">أسبوع ٣</button>
+  <button class="tab" onclick="switchTab('w3')">أسبوع ٤</button>
+  <button class="tab" onclick="switchTab('monthly')">&#x1F4C5; الشهر</button>
+</div>
+
+<div style="max-width:900px;margin:0 auto;" id="main-container"></div>
+
+<script>
+const DAYS_AR = ["1","2","3","4","5","6","7"];
+const WEEKS_LABELS = ["1","2","3","4"];
+const generateId = () => Math.random().toString(36).substr(2,9);
+const STORAGE_KEY = "cashflow_data_v1";
+let activeTab = "w0";
+let expandedCategories = {};
+let saveTimer = null;
+
+function makeWeeks() {
+  return [[0,0,0,0,0,0,0],[0,0,0,0,0,0,0],[0,0,0,0,0,0,0],[0,0,0,0,0,0,0]];
+}
+function defaultData() {
+  return {
+    month: new Date().toLocaleString("ar-EG", { month: "long", year: "numeric" }),
+    income: {
+      salary: { label: "\u0627\u0644\u0631\u0627\u062a\u0628 \u0627\u0644\u0634\u0647\u0631\u064a", monthly: 0 },
+      other: { label: "\u0645\u0648\u0627\u0631\u062f \u0623\u062e\u0631\u0649", subcategories: [
+        { id: generateId(), label: "\u0639\u0645\u0644 \u062d\u0631", monthly: 0 },
+        { id: generateId(), label: "\u0627\u0633\u062a\u062b\u0645\u0627\u0631\u0627\u062a", monthly: 0 },
+      ]},
+    },
+    expenses: [
+      { id: generateId(), label: "\u0627\u0644\u063a\u0630\u0627\u0621", color: "#c0392b", subcategories: [
+        { id: generateId(), label: "\u0627\u0644\u0628\u0642\u0627\u0644\u0629", weeks: makeWeeks() },
+        { id: generateId(), label: "\u0627\u0644\u0645\u0637\u0627\u0639\u0645", weeks: makeWeeks() },
+      ]},
+      { id: generateId(), label: "\u0627\u0644\u0623\u0642\u0633\u0627\u0637", color: "#c0392b", subcategories: [
+        { id: generateId(), label: "\u0642\u0633\u0637 \u0627\u0644\u0633\u064a\u0627\u0631\u0629", weeks: makeWeeks() },
+        { id: generateId(), label: "\u0642\u0633\u0637 \u0627\u0644\u0645\u0646\u0632\u0644", weeks: makeWeeks() },
+      ]},
+      { id: generateId(), label: "\u0627\u0644\u062f\u064a\u0648\u0646", color: "#c0392b", subcategories: [
+        { id: generateId(), label: "\u062f\u064a\u0646 \u0634\u062e\u0635\u064a", weeks: makeWeeks() },
+      ]},
+      { id: generateId(), label: "\u0627\u0644\u0641\u0648\u0627\u062a\u064a\u0631", color: "#c0392b", subcategories: [
+        { id: generateId(), label: "\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a", weeks: makeWeeks() },
+        { id: generateId(), label: "\u0627\u0644\u0645\u0648\u0644\u0651\u062f", weeks: makeWeeks() },
+        { id: generateId(), label: "\u0627\u0644\u0643\u0647\u0631\u0628\u0627\u0621", weeks: makeWeeks() },
+        { id: generateId(), label: "\u0627\u0644\u0645\u0627\u0621", weeks: makeWeeks() },
+      ]},
+    ],
+  };
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const ind = document.getElementById("save-indicator");
+    if (ind) { ind.classList.add("show"); clearTimeout(saveTimer); saveTimer = setTimeout(() => ind.classList.remove("show"), 1800); }
+  } catch(e) {}
+}
+function loadData() {
+  try { const s = localStorage.getItem(STORAGE_KEY); if (s) return JSON.parse(s); } catch(e) {}
+  return defaultData();
+}
+let data = loadData();
+document.getElementById("subtitle-month").textContent = data.month + " \u2014 \u0627\u0646\u0642\u0631 \u0639\u0644\u0649 \u0623\u064a \u0627\u0633\u0645 \u0644\u062a\u0639\u062f\u064a\u0644\u0647";
+
+function openClearModal() { document.getElementById("clear-modal").classList.add("open"); }
+function closeModal() { document.getElementById("clear-modal").classList.remove("open"); }
+function confirmClear() { localStorage.removeItem(STORAGE_KEY); data = defaultData(); expandedCategories = {}; closeModal(); render(); }
+
+function makeWeeksSingle() {
+  return [[0],[0],[0],[0]];
+}
+
+function showAddCatModal() { document.getElementById("addcat-modal").classList.add("open"); }
+function closeAddCatModal() { document.getElementById("addcat-modal").classList.remove("open"); }
+function addCatWithBoxes(boxes) {
+  closeAddCatModal();
+  const weeks = boxes === 1 ? makeWeeksSingle() : makeWeeks();
+  data.expenses.push({id:generateId(),label:"\u062a\u0635\u0646\u064a\u0641 \u062c\u062f\u064a\u062f",color:"#c0392b",singleBox:(boxes===1),subcategories:[{id:generateId(),label:"\u0628\u0646\u062f \u062c\u062f\u064a\u062f",weeks:weeks}]});
+  render(); saveData();
+}
+
+function exportData() {
+  const mIncome = totalIncome(), mExp = totalExpMonth(), mNet = mIncome - mExp;
+  const pct = mIncome > 0 ? (mExp/mIncome*100).toFixed(1) : "0.0";
+
+  // Build expense rows HTML
+  let expRows = "";
+  data.expenses.forEach(cat => {
+    const catTotal = catMonthTotal(cat);
+    expRows += `<tr class="cat-row"><td colspan="6"><strong>${cat.label}</strong></td><td class="num-cell total-cell">${fp(catTotal)}</td></tr>`;
+    cat.subcategories.forEach(sub => {
+      const w = [0,1,2,3].map(wi => fp(subWeekTotal(sub,wi)));
+      const subTotal = fp(subMonthTotal(sub));
+      expRows += `<tr><td class="sub-label">↳ ${sub.label}</td><td class="num-cell">${w[0]}</td><td class="num-cell">${w[1]}</td><td class="num-cell">${w[2]}</td><td class="num-cell">${w[3]}</td><td class="num-cell total-cell">${subTotal}</td><td></td></tr>`;
+    });
+  });
+
+  // Weekly summary rows
+  let weekSumRows = "";
+  [0,1,2,3].forEach(wi => {
+    const we = totalExpWeek(wi), wn = mIncome/4 - we;
+    weekSumRows += `<tr><td>أسبوع ${wi+1}</td><td class="num-cell">${fp(totalIncome()/4)}</td><td class="num-cell neg">${fp(we)}</td><td class="num-cell ${wn>=0?'pos':'neg'}">${wn>=0?'+':''}${fp(wn)}</td></tr>`;
+  });
+
+  const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تقرير التدفق النقدي - ${data.month}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Cairo', Arial, sans-serif; direction: rtl; color: #2c2c2c; background: #fff; padding: 30px; font-size: 13px; }
+  h1 { font-size: 20px; font-weight: 800; text-align: center; margin-bottom: 4px; color: #2c3e50; }
+  .subtitle { text-align: center; color: #888; font-size: 12px; margin-bottom: 24px; }
+  .section-title { font-size: 14px; font-weight: 700; margin: 20px 0 8px; padding: 6px 12px; border-radius: 8px; }
+  .section-title.income { background: #e0f2ea; color: #2a6b52; }
+  .section-title.expense { background: #fde8e8; color: #8b3030; }
+  .section-title.summary { background: #eef2f7; color: #2c3e50; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th { background: #f5f4f0; padding: 8px 10px; font-size: 11px; font-weight: 700; color: #666; text-align: right; border: 1px solid #e8e6e0; }
+  td { padding: 7px 10px; border: 1px solid #eeede8; font-size: 12px; }
+  .num-cell { text-align: center; font-variant-numeric: tabular-nums; }
+  .total-cell { font-weight: 700; background: #fdf9f0; }
+  .cat-row td { background: #fdf4f4; font-size: 13px; padding: 8px 10px; }
+  .sub-label { color: #555; padding-right: 24px; }
+  .grand-total { background: #2c3e50; color: #fff; font-size: 14px; font-weight: 800; }
+  .grand-total td { border-color: #1a252f; color: #fff; }
+  .pos { color: #2a6b52; font-weight: 700; }
+  .neg { color: #8b3030; font-weight: 700; }
+  .summary-boxes { display: flex; gap: 12px; margin-bottom: 20px; }
+  .summary-box { flex: 1; border-radius: 10px; padding: 14px; text-align: center; }
+  .summary-box.inc { background: #e0f2ea; border: 1px solid #c8e6d8; }
+  .summary-box.exp { background: #fde8e8; border: 1px solid #f5cccc; }
+  .summary-box.net { background: #eef2f7; border: 1px solid #c8d6e8; }
+  .box-label { font-size: 10px; color: #888; margin-bottom: 4px; }
+  .box-val { font-size: 18px; font-weight: 800; }
+  .box-val.inc { color: #2a6b52; }
+  .box-val.exp { color: #8b3030; }
+  .box-val.net { color: #2c3e50; }
+  .pct-bar-wrap { background: #eee; border-radius: 4px; height: 8px; margin-top: 6px; }
+  .pct-bar { height: 8px; border-radius: 4px; background: ${parseFloat(pct)>80?'#c96060':'#4a9e7e'}; width: ${Math.min(parseFloat(pct),100)}%; }
+  @media print { body { padding: 15px; } }
+</style>
+</head>
+<body>
+<h1>📊 تقرير التدفق النقدي الشهري</h1>
+<p class="subtitle">${data.month}</p>
+
+<div class="summary-boxes">
+  <div class="summary-box inc"><div class="box-label">إجمالي الدخل</div><div class="box-val inc">${fp(mIncome)}</div></div>
+  <div class="summary-box exp"><div class="box-label">إجمالي المصروفات</div><div class="box-val exp">${fp(mExp)}</div></div>
+  <div class="summary-box net"><div class="box-label">صافي ${mNet>=0?'الربح':'الخسارة'}</div><div class="box-val net">${mNet>=0?'+':''}${fp(mNet)}</div><div class="pct-bar-wrap"><div class="pct-bar"></div></div><div style="font-size:10px;color:#888;margin-top:3px">نسبة المصروفات: ${pct}%</div></div>
+</div>
+
+<div class="section-title income">💰 الدخل الشهري</div>
+<table>
+  <thead><tr><th>البند</th><th class="num-cell">المبلغ الشهري</th></tr></thead>
+  <tbody>
+    <tr><td>الراتب الشهري</td><td class="num-cell total-cell">${fp(data.income.salary.monthly)}</td></tr>
+    ${data.income.other.subcategories.map(s=>`<tr><td class="sub-label">↳ ${s.label}</td><td class="num-cell">${fp(s.monthly)}</td></tr>`).join("")}
+    <tr class="grand-total"><td>إجمالي الدخل</td><td class="num-cell">${fp(mIncome)}</td></tr>
+  </tbody>
+</table>
+
+<div class="section-title expense">📋 تفاصيل المصروفات</div>
+<table>
+  <thead><tr><th>البند</th><th class="num-cell">أسبوع 1</th><th class="num-cell">أسبوع 2</th><th class="num-cell">أسبوع 3</th><th class="num-cell">أسبوع 4</th><th class="num-cell">الإجمالي</th><th class="num-cell">إجمالي التصنيف</th></tr></thead>
+  <tbody>${expRows}
+    <tr class="grand-total"><td colspan="5">إجمالي جميع المصروفات</td><td class="num-cell">${fp(mExp)}</td><td></td></tr>
+  </tbody>
+</table>
+
+<div class="section-title summary">📅 ملخص الأسابيع</div>
+<table>
+  <thead><tr><th>الأسبوع</th><th class="num-cell">الدخل الأسبوعي</th><th class="num-cell">المصروفات</th><th class="num-cell">الصافي</th></tr></thead>
+  <tbody>${weekSumRows}</tbody>
+</table>
+
+<script>window.onload=()=>{ window.print(); }<\/script>
+</body></html>`;
+
+  const win = window.open("", "_blank");
+  if (!win) { alert("يرجى السماح بالنوافذ المنبثقة لتصدير PDF"); return; }
+  win.document.write(html);
+  win.document.close();
+}
+const fp = n => Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
+
+const totalIncome = () => data.income.salary.monthly + data.income.other.subcategories.reduce((a,s)=>a+s.monthly,0);
+const subWeekTotal = (sub,wi) => sub.weeks[wi] ? sub.weeks[wi].reduce((a,b)=>a+b,0) : 0;
+const subMonthTotal = (sub) => sub.weeks.reduce((a,week)=>a+(week?week.reduce((x,y)=>x+y,0):0),0);
+const catWeekTotal = (cat,wi) => cat.subcategories.reduce((a,s)=>a+subWeekTotal(s,wi),0);
+const catMonthTotal = (cat) => cat.subcategories.reduce((a,s)=>a+subMonthTotal(s),0);
+const totalExpWeek = (wi) => data.expenses.reduce((a,cat)=>a+catWeekTotal(cat,wi),0);
+const totalExpMonth = () => data.expenses.reduce((a,cat)=>a+catMonthTotal(cat),0);
+const fmt = n => Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
+
+function switchTab(id) {
+  activeTab = id;
+  document.querySelectorAll('.tab').forEach((t,i) => { const ids=["w0","w1","w2","w3","monthly"]; t.classList.toggle("active",ids[i]===id); });
+  render();
+}
+
+function makeEditable(value, onSave, extraStyle) {
+  const span = document.createElement("span");
+  span.className = "editable"; span.textContent = value;
+  if (extraStyle) span.style.cssText = extraStyle;
+  span.title = "\u0627\u0646\u0642\u0631 \u0644\u0644\u062a\u0639\u062f\u064a\u0644";
+  span.onclick = () => {
+    const inp = document.createElement("input");
+    inp.className = "editable-input"; inp.value = value;
+    if (extraStyle) inp.style.cssText = extraStyle;
+    span.replaceWith(inp); inp.focus();
+    let saved = false;
+    const save = () => { if(saved) return; saved=true; onSave(inp.value); saveData(); render(); };
+    inp.onblur = save;
+    inp.onkeydown = e => { if(e.key==="Enter"){e.preventDefault();save();} };
+  };
+  return span;
+}
+
+// KEY FIX: oninput does NOT call render() — only updates data + light DOM patch
+function formatWithCommas(n) {
+  if (!n && n !== 0) return "";
+  return Number(n).toLocaleString("en-US", {minimumFractionDigits:0, maximumFractionDigits:2});
+}
+function parseFormattedNum(s) { return parseFloat(String(s).replace(/,/g,"")) || 0; }
+function makeNumInput(value, onChange, small) {
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.inputMode = "decimal";
+  inp.className = small ? "small" : "";
+  inp.value = value === 0 ? "" : formatWithCommas(value);
+  inp.placeholder = "0";
+  inp.style.textAlign = "center";
+  inp.oninput = () => { const num = parseFloat(inp.value.replace(/,/g,"")) || 0; onChange(num); saveData(); lightUpdate(); };
+  inp.onblur = () => { const num = parseFormattedNum(inp.value); inp.value = num === 0 ? "" : formatWithCommas(num); };
+  inp.onfocus = () => { const num = parseFormattedNum(inp.value); inp.value = num === 0 ? "" : String(num); };
+  return inp;
+}
+
+function lightUpdate() {
+  const mIncome = totalIncome(), mExp = totalExpMonth(), mNet = mIncome - mExp;
+  if (activeTab === "monthly") {
+    const cards = document.querySelectorAll(".net-card .net-val");
+    if(cards[0]) cards[0].textContent = fmt(mIncome);
+    if(cards[1]) cards[1].textContent = fmt(mExp);
+    if(cards[2]) { cards[2].textContent=(mNet>=0?"+ ":"")+fmt(mNet); cards[2].className="net-val "+(mNet>=0?"pos":"neg"); cards[2].parentElement.className="net-card "+(mNet>=0?"pos":"neg"); }
+    const ib = document.querySelector(".badge.income"); if(ib) ib.textContent=fmt(mIncome);
+    const pct = mIncome>0?(mExp/mIncome)*100:0;
+    const fill = document.querySelector(".progress-fill"); if(fill) fill.style.width=Math.min(pct,100)+"%";
+    const ps = document.querySelector(".progress-label span:last-child"); if(ps) ps.textContent=pct.toFixed(1)+"%";
+    document.querySelectorAll(".week-col-val").forEach((el,i)=>{
+      const we=totalExpWeek(i),wn=mIncome/4-we; el.textContent=fmt(we);
+      const ne=el.nextElementSibling; if(ne){ne.textContent=(wn>=0?"+":"")+fmt(wn);ne.style.color=wn>=0?"#2a6b52":"#8b3030";}
+    });
+    const tc = document.querySelectorAll(".week-col.total div"); if(tc[1]) tc[1].textContent=fmt(mExp); if(tc[2]){tc[2].textContent=(mNet>=0?"+":"")+fmt(mNet);tc[2].style.color=mNet>=0?"#2a6b52":"#8b3030";}
+    document.querySelectorAll(".badge.expense").forEach((b,i)=>{ if(data.expenses[i]) b.textContent=fmt(catMonthTotal(data.expenses[i])); });
+  } else {
+    const wi = parseInt(activeTab[1]);
+    const wExp=totalExpWeek(wi), wNet=mIncome/4-wExp, pct=mIncome>0?(wExp/mIncome)*100:0;
+    const cards = document.querySelectorAll(".net-card .net-val");
+    if(cards[0]) cards[0].textContent=fmt(mIncome);
+    if(cards[1]) cards[1].textContent=fmt(wExp);
+    if(cards[2]){cards[2].textContent=(wNet>=0?"":"")+fmt(wNet);cards[2].className="net-val "+(wNet>=0?"pos":"neg");cards[2].parentElement.className="net-card "+(wNet>=0?"pos":"neg");}
+    const fill=document.querySelector(".progress-fill"); if(fill) fill.style.width=Math.min(pct,100)+"%";
+    const ps=document.querySelector(".progress-label span:last-child"); if(ps) ps.textContent=pct.toFixed(1)+"%";
+    data.expenses.forEach(cat=>{
+      cat.subcategories.forEach(sub=>{
+        const el=document.getElementById("sub-"+sub.id+"-w"+wi); if(el) el.textContent=fmt(subWeekTotal(sub,wi));
+      });
+      const badge=document.querySelector("[data-cat-badge='"+cat.id+"']"); if(badge) badge.textContent=fmt(catWeekTotal(cat,wi));
+      const totRow=document.querySelector("[data-cat-totrow='"+cat.id+"']");
+      if(totRow){
+        totRow.querySelectorAll("td[data-di]").forEach(td=>{ const di=parseInt(td.dataset.di); td.textContent=fmt(cat.subcategories.reduce((a,s)=>a+s.weeks[wi][di],0)); });
+        const tc=totRow.querySelector("td.total-col"); if(tc) tc.textContent=fmt(catWeekTotal(cat,wi));
+      }
+    });
+  }
+}
+
+function render() {
+  const container = document.getElementById("main-container");
+  container.innerHTML = "";
+  if (activeTab === "monthly") container.appendChild(renderMonthlyView());
+  else { const wi=parseInt(activeTab[1]); container.appendChild(renderWeeklyView(wi)); }
+}
+
+function renderWeeklyView(wi) {
+  const frag = document.createDocumentFragment();
+  const mIncome=totalIncome(), wExp=totalExpWeek(wi), wNet=mIncome/4-wExp, pct=mIncome>0?(wExp/mIncome)*100:0;
+  const grid=document.createElement("div"); grid.className="summary-grid";
+  grid.appendChild(makeNetCard("\u0627\u0644\u062f\u062e\u0644 \u0627\u0644\u0634\u0647\u0631\u064a",fmt(mIncome),true));
+  grid.appendChild(makeNetCard("\u0645\u0635\u0631\u0648\u0641\u0627\u062a "+WEEKS_LABELS[wi],fmt(wExp),false));
+  grid.appendChild(makeNetCard("\u0635\u0627\u0641\u064a \u0627\u0644\u0623\u0633\u0628\u0648\u0639",(wNet>=0?"":"")+fmt(wNet),wExp<=mIncome/4));
+  frag.appendChild(grid);
+  data.expenses.forEach(cat=>frag.appendChild(renderExpCatWeekly(cat,wi)));
+  const addDiv=document.createElement("div"); addDiv.style.textAlign="center"; addDiv.style.marginBottom="8px";
+  const addCatBtn=document.createElement("button"); addCatBtn.className="add-btn red-lg"; addCatBtn.textContent="+ \u0625\u0636\u0627\u0641\u0629 \u062a\u0635\u0646\u064a\u0641";
+  addCatBtn.onclick=()=>{ showAddCatModal(); };
+  addDiv.appendChild(addCatBtn); frag.appendChild(addDiv);
+  const prog=document.createElement("div"); prog.className="card progress-card";
+  prog.innerHTML='<div class="progress-label"><span>\u0646\u0633\u0628\u0629 \u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0627\u0644\u0623\u0633\u0628\u0648\u0639 \u0645\u0646 \u0627\u0644\u062f\u062e\u0644</span><span style="font-weight:700;color:'+(pct>25?'#8b3030':'#2a6b52')+'">'+pct.toFixed(1)+'%</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+Math.min(pct,100)+'%;background:'+(pct>25?'#c96060':'#4a9e7e')+'"></div></div>';
+  frag.appendChild(prog);
+  const w=document.createElement("div"); w.appendChild(frag); return w;
+}
+
+function makeNetCard(label,val,isPos) {
+  const div=document.createElement("div"); div.className="net-card "+(isPos?"pos":"neg");
+  div.innerHTML='<div class="net-label">'+label+'</div><div class="net-val '+(isPos?"pos":"neg")+'">'+val+'</div>'; return div;
+}
+
+function renderExpCatWeekly(cat,wi) {
+  const expanded=expandedCategories[cat.id]!==false, wTotal=catWeekTotal(cat,wi);
+  const card=document.createElement("div"); card.className="card";
+  const hdr=document.createElement("div"); hdr.className="section-header expense";
+  const left=document.createElement("div"); left.className="cat-header-left";
+  const toggleBtn=document.createElement("button"); toggleBtn.className="icon-btn"; toggleBtn.textContent=expanded?"▾":"▸";
+  toggleBtn.onclick=()=>{ expandedCategories[cat.id]=!expanded; render(); };
+  left.appendChild(toggleBtn);
+  const labelSpan=makeEditable(cat.label,l=>{cat.label=l;}); labelSpan.style.fontSize="13px"; labelSpan.style.fontWeight="700"; labelSpan.style.color="#8b3030";
+  left.appendChild(labelSpan);
+  const right=document.createElement("div"); right.className="cat-header-right";
+  const badge=document.createElement("span"); badge.className="badge expense"; badge.textContent=fmt(wTotal); badge.dataset.catBadge=cat.id;
+  right.appendChild(badge);
+  const delBtn=document.createElement("button"); delBtn.className="icon-btn"; delBtn.style.color="#e8a0a0"; delBtn.textContent="\uD83D\uDDD1";
+  delBtn.onclick=()=>{ data.expenses=data.expenses.filter(c=>c.id!==cat.id); render(); saveData(); };
+  right.appendChild(delBtn); hdr.appendChild(left); hdr.appendChild(right); card.appendChild(hdr);
+  if (expanded) {
+    const tw=document.createElement("div"); tw.className="table-wrapper";
+    const tbl=document.createElement("table"); tbl.className=cat.singleBox?"monthly":"weekly";
+    const thead=document.createElement("thead"); const hr=document.createElement("tr"); hr.style.background="#f9f9f7";
+    const thBand=document.createElement("th"); thBand.textContent="\u0627\u0644\u0628\u0646\u062f"; hr.appendChild(thBand);
+    if (!cat.singleBox) {
+      DAYS_AR.forEach(d=>{ const th=document.createElement("th"); th.className="center"; th.textContent=d; hr.appendChild(th); });
+    } else {
+      const th=document.createElement("th"); th.className="center"; th.textContent="\u0627\u0644\u0642\u064a\u0645\u0629"; hr.appendChild(th);
+    }
+    const thW=document.createElement("th"); thW.style.cssText="text-align:center;font-size:10px;color:#aaa;font-weight:600"; thW.textContent="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a"; hr.appendChild(thW);
+    thead.appendChild(hr); tbl.appendChild(thead);
+    const tbody=document.createElement("tbody");
+    cat.subcategories.forEach(sub=>{
+      const tr=document.createElement("tr"); tr.style.borderBottom="1px solid #f5f5f3";
+      const tdLabel=document.createElement("td"); tdLabel.style.whiteSpace="nowrap";
+      const arrow=document.createElement("span"); arrow.style.cssText="color:#ddd;font-size:9px"; arrow.textContent="\u2514 ";
+      const editLabel=makeEditable(sub.label,l=>{sub.label=l;});
+      const delSubBtn=document.createElement("button"); delSubBtn.className="icon-btn"; delSubBtn.style.fontSize="9px"; delSubBtn.textContent="\u2715";
+      delSubBtn.onclick=()=>{ cat.subcategories=cat.subcategories.filter(s=>s.id!==sub.id); render(); saveData(); };
+      tdLabel.appendChild(arrow); tdLabel.appendChild(editLabel); tdLabel.appendChild(delSubBtn); tr.appendChild(tdLabel);
+      if (cat.singleBox) {
+        const td=document.createElement("td"); td.className="input-cell"; td.appendChild(makeNumInput(sub.weeks[wi][0],v=>{sub.weeks[wi][0]=v;},true)); tr.appendChild(td);
+      } else {
+        sub.weeks[wi].forEach((val,di)=>{ const td=document.createElement("td"); td.className="input-cell"; td.appendChild(makeNumInput(val,v=>{sub.weeks[wi][di]=v;},true)); tr.appendChild(td); });
+      }
+      const tdTotal=document.createElement("td"); tdTotal.className="total-col"; tdTotal.id="sub-"+sub.id+"-w"+wi; tdTotal.textContent=fmt(subWeekTotal(sub,wi)); tr.appendChild(tdTotal);
+      tbody.appendChild(tr);
+    });
+    const totRow=document.createElement("tr"); totRow.className="total-row"; totRow.dataset.catTotrow=cat.id;
+    const totLabel=document.createElement("td"); totLabel.textContent="\u0625\u062c\u0645\u0627\u0644\u064a "+cat.label; totRow.appendChild(totLabel);
+    if (cat.singleBox) {
+      const td=document.createElement("td"); td.dataset.di=0; td.style.cssText="text-align:center;font-size:10px;color:#c96060;font-weight:600;padding:6px 2px"; td.textContent=fmt(cat.subcategories.reduce((a,s)=>a+(s.weeks[wi][0]||0),0)); totRow.appendChild(td);
+    } else {
+      [0,1,2,3,4,5,6].forEach(di=>{ const td=document.createElement("td"); td.dataset.di=di; td.style.cssText="text-align:center;font-size:10px;color:#c96060;font-weight:600;padding:6px 2px"; td.textContent=fmt(cat.subcategories.reduce((a,s)=>a+s.weeks[wi][di],0)); totRow.appendChild(td); });
+    }
+    const totTotal=document.createElement("td"); totTotal.className="total-col"; totTotal.style.fontSize="12px"; totTotal.style.fontWeight="800"; totTotal.textContent=fmt(wTotal); totRow.appendChild(totTotal);
+    tbody.appendChild(totRow); tbl.appendChild(tbody); tw.appendChild(tbl); card.appendChild(tw);
+    const addRow=document.createElement("div"); addRow.style.padding="8px 12px";
+    const addSubBtn=document.createElement("button"); addSubBtn.className="add-btn red"; addSubBtn.textContent="+ \u0625\u0636\u0627\u0641\u0629 \u0628\u0646\u062f";
+    addSubBtn.onclick=()=>{ const w=cat.singleBox?makeWeeksSingle():makeWeeks(); cat.subcategories.push({id:generateId(),label:"\u0628\u0646\u062f \u062c\u062f\u064a\u062f",weeks:w}); render(); saveData(); };
+    addRow.appendChild(addSubBtn); card.appendChild(addRow);
+  }
+  return card;
+}
+
+function renderMonthlyView() {
+  const frag=document.createDocumentFragment();
+  const mIncome=totalIncome(),mExp=totalExpMonth(),mNet=mIncome-mExp,pct=mIncome>0?(mExp/mIncome)*100:0;
+  const grid=document.createElement("div"); grid.className="summary-grid";
+  grid.appendChild(makeNetCard("\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u062f\u062e\u0644",fmt(mIncome),true));
+  grid.appendChild(makeNetCard("\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a",fmt(mExp),false));
+  grid.appendChild(makeNetCard("\u0635\u0627\u0641\u064a "+(mNet>=0?"\u0627\u0644\u0631\u0628\u062d":"\u0627\u0644\u062e\u0633\u0627\u0631\u0629"),(mNet>=0?"+ ":"")+fmt(mNet),mNet>=0));
+  frag.appendChild(grid);
+  const incCard=document.createElement("div"); incCard.className="card";
+  const incHdr=document.createElement("div"); incHdr.className="section-header income";
+  incHdr.innerHTML='<span style="font-size:13px;font-weight:700;color:#2a6b52">\uD83D\uDCB0 \u0627\u0644\u062f\u062e\u0644 \u0627\u0644\u0634\u0647\u0631\u064a</span>';
+  const incBadge=document.createElement("span"); incBadge.className="badge income"; incBadge.textContent=fmt(mIncome); incHdr.appendChild(incBadge); incCard.appendChild(incHdr);
+  const salRow=document.createElement("div"); salRow.className="salary-row";
+  const salLabel=document.createElement("span"); salLabel.textContent="\u0627\u0644\u0631\u0627\u062a\u0628 \u0627\u0644\u0634\u0647\u0631\u064a"; salRow.appendChild(salLabel);
+  salRow.appendChild(makeNumInput(data.income.salary.monthly,v=>{data.income.salary.monthly=v;},false)); incCard.appendChild(salRow);
+  const otherHdr=document.createElement("div"); otherHdr.className="other-header"; otherHdr.innerHTML='<span>\u0645\u0648\u0627\u0631\u062f \u0623\u062e\u0631\u0649</span>'; incCard.appendChild(otherHdr);
+  data.income.other.subcategories.forEach(sub=>{
+    const row=document.createElement("div"); row.className="row-item";
+    const lbl=document.createElement("div"); lbl.className="row-item-label";
+    const arrow=document.createElement("span"); arrow.style.cssText="color:#ccc;font-size:9px"; arrow.textContent="\u2514";
+    const editLbl=makeEditable(sub.label,l=>{sub.label=l;});
+    const delBtn=document.createElement("button"); delBtn.className="icon-btn"; delBtn.style.fontSize="9px"; delBtn.textContent="\u2715";
+    delBtn.onclick=()=>{ data.income.other.subcategories=data.income.other.subcategories.filter(s=>s.id!==sub.id); render(); saveData(); };
+    lbl.appendChild(arrow); lbl.appendChild(editLbl); lbl.appendChild(delBtn); row.appendChild(lbl);
+    row.appendChild(makeNumInput(sub.monthly,v=>{sub.monthly=v;},false)); incCard.appendChild(row);
+  });
+  const addIncRow=document.createElement("div"); addIncRow.className="add-row";
+  const addIncBtn=document.createElement("button"); addIncBtn.className="add-btn green"; addIncBtn.textContent="+ \u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0631\u062f";
+  addIncBtn.onclick=()=>{ data.income.other.subcategories.push({id:generateId(),label:"\u0645\u0648\u0631\u062f \u062c\u062f\u064a\u062f",monthly:0}); render(); saveData(); };
+  addIncRow.appendChild(addIncBtn); incCard.appendChild(addIncRow); frag.appendChild(incCard);
+  const weeksCard=document.createElement("div"); weeksCard.className="card";
+  const weeksTopHdr=document.createElement("div"); weeksTopHdr.style.cssText="padding:10px 14px;border-bottom:1px solid #eee";
+  weeksTopHdr.innerHTML='<span style="font-size:12px;font-weight:700;color:#444">\uD83D\uDCCA \u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0628\u064a\u0639</span>';
+  weeksCard.appendChild(weeksTopHdr);
+  const weeksGrid=document.createElement("div"); weeksGrid.className="weeks-grid";
+  [0,1,2,3].forEach(wi=>{
+    const wExp2=totalExpWeek(wi),wNet2=mIncome/4-wExp2;
+    const col=document.createElement("div"); col.className="week-col";
+    col.innerHTML='<div class="week-col-label">'+WEEKS_LABELS[wi]+'</div><div class="week-col-val">'+fmt(wExp2)+'</div><div class="week-col-net" style="color:'+(wNet2>=0?'#2a6b52':'#8b3030')+'">'+(wNet2>=0?"+":"")+fmt(wNet2)+'</div>';
+    weeksGrid.appendChild(col);
+  });
+  const totCol=document.createElement("div"); totCol.className="week-col total";
+  totCol.innerHTML='<div class="week-col-label" style="color:#888;font-weight:700">\u0627\u0644\u0634\u0647\u0631 \u0643\u0627\u0645\u0644\u0627\u064b</div><div style="font-size:13px;font-weight:800;color:#8b3030;text-align:center">'+fmt(mExp)+'</div><div style="font-size:10px;color:'+(mNet>=0?'#2a6b52':'#8b3030')+';margin-top:2px;font-weight:700;text-align:center">'+(mNet>=0?"+":"")+fmt(mNet)+'</div>';
+  weeksGrid.appendChild(totCol); weeksCard.appendChild(weeksGrid); frag.appendChild(weeksCard);
+  data.expenses.forEach(cat=>frag.appendChild(renderExpCatMonthly(cat)));
+  const addDiv=document.createElement("div"); addDiv.style.cssText="text-align:center;margin-bottom:8px";
+  const addCatBtn=document.createElement("button"); addCatBtn.className="add-btn red-lg"; addCatBtn.textContent="+ \u0625\u0636\u0627\u0641\u0629 \u062a\u0635\u0646\u064a\u0641";
+  addCatBtn.onclick=()=>{ showAddCatModal(); };
+  addDiv.appendChild(addCatBtn); frag.appendChild(addDiv);
+  const prog=document.createElement("div"); prog.className="card progress-card";
+  prog.innerHTML='<div class="progress-label"><span>\u0646\u0633\u0628\u0629 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0645\u0646 \u0627\u0644\u062f\u062e\u0644 \u0627\u0644\u0634\u0647\u0631\u064a</span><span style="font-weight:700;color:'+(pct>100?'#8b3030':'#2a6b52')+'">'+pct.toFixed(1)+'%</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+Math.min(pct,100)+'%;background:'+(pct>80?'#c96060':'#4a9e7e')+'"></div></div>';
+  frag.appendChild(prog);
+  const actRow=document.createElement("div"); actRow.className="action-btns-row";
+  const exportBtn=document.createElement("button"); exportBtn.className="action-btn export"; exportBtn.innerHTML="\uD83D\uDCC4 \u062a\u0635\u062f\u064a\u0631 PDF"; exportBtn.onclick=exportData;
+  const clearBtn=document.createElement("button"); clearBtn.className="action-btn clear"; clearBtn.innerHTML="\uD83D\uDDD1 \u0645\u0633\u062d \u0627\u0644\u0643\u0644"; clearBtn.onclick=openClearModal;
+  actRow.appendChild(exportBtn); actRow.appendChild(clearBtn); frag.appendChild(actRow);
+  const w=document.createElement("div"); w.appendChild(frag); return w;
+}
+
+function renderExpCatMonthly(cat) {
+  const expanded=expandedCategories["m_"+cat.id]!==false;
+  const card=document.createElement("div"); card.className="card";
+  const hdr=document.createElement("div"); hdr.className="section-header expense";
+  const left=document.createElement("div"); left.className="cat-header-left";
+  const toggleBtn=document.createElement("button"); toggleBtn.className="icon-btn"; toggleBtn.textContent=expanded?"▾":"▸";
+  toggleBtn.onclick=()=>{ expandedCategories["m_"+cat.id]=!expanded; render(); };
+  left.appendChild(toggleBtn);
+  const labelSpan=makeEditable(cat.label,l=>{cat.label=l;}); labelSpan.style.fontSize="13px"; labelSpan.style.fontWeight="700"; labelSpan.style.color="#8b3030";
+  left.appendChild(labelSpan);
+  const right=document.createElement("div"); right.className="cat-header-right";
+  const badge=document.createElement("span"); badge.className="badge expense"; badge.textContent=fmt(catMonthTotal(cat)); right.appendChild(badge);
+  const delBtn=document.createElement("button"); delBtn.className="icon-btn"; delBtn.style.color="#e8a0a0"; delBtn.textContent="\uD83D\uDDD1";
+  delBtn.onclick=()=>{ data.expenses=data.expenses.filter(c=>c.id!==cat.id); render(); saveData(); };
+  right.appendChild(delBtn); hdr.appendChild(left); hdr.appendChild(right); card.appendChild(hdr);
+  if (expanded) {
+    const tw=document.createElement("div"); tw.className="table-wrapper";
+    const tbl=document.createElement("table"); tbl.className="monthly";
+    const thead=document.createElement("thead"); const hr=document.createElement("tr"); hr.style.background="#f9f9f7";
+    const thBand=document.createElement("th"); thBand.textContent="\u0627\u0644\u0628\u0646\u062f"; hr.appendChild(thBand);
+    WEEKS_LABELS.forEach(w=>{ const th=document.createElement("th"); th.className="center"; th.textContent=w; hr.appendChild(th); });
+    const thM=document.createElement("th"); thM.style.cssText="text-align:center;font-size:10px;color:#aaa;font-weight:600"; thM.textContent="\u0627\u0644\u0634\u0647\u0631"; hr.appendChild(thM);
+    thead.appendChild(hr); tbl.appendChild(thead);
+    const tbody=document.createElement("tbody");
+    cat.subcategories.forEach(sub=>{
+      const tr=document.createElement("tr"); tr.style.borderBottom="1px solid #f5f5f3";
+      const tdLabel=document.createElement("td");
+      const arrow=document.createElement("span"); arrow.style.cssText="color:#ddd;font-size:9px"; arrow.textContent="\u2514 ";
+      const editLabel=makeEditable(sub.label,l=>{sub.label=l;}); tdLabel.appendChild(arrow); tdLabel.appendChild(editLabel); tr.appendChild(tdLabel);
+      [0,1,2,3].forEach(wi=>{ const td=document.createElement("td"); td.className="center"; td.textContent=fmt(subWeekTotal(sub,wi)); tr.appendChild(td); });
+      const tdTotal=document.createElement("td"); tdTotal.className="total-col"; tdTotal.textContent=fmt(subMonthTotal(sub)); tr.appendChild(tdTotal);
+      tbody.appendChild(tr);
+    });
+    const totRow=document.createElement("tr"); totRow.className="total-row";
+    const totLabel=document.createElement("td"); totLabel.textContent="\u0625\u062c\u0645\u0627\u0644\u064a "+cat.label; totRow.appendChild(totLabel);
+    [0,1,2,3].forEach(wi=>{ const td=document.createElement("td"); td.style.cssText="text-align:center;font-size:11px;font-weight:700;color:#8b3030"; td.textContent=fmt(catWeekTotal(cat,wi)); totRow.appendChild(td); });
+    const totTotal=document.createElement("td"); totTotal.className="total-col"; totTotal.style.fontSize="13px"; totTotal.style.fontWeight="800"; totTotal.textContent=fmt(catMonthTotal(cat)); totRow.appendChild(totTotal);
+    tbody.appendChild(totRow); tbl.appendChild(tbody); tw.appendChild(tbl); card.appendChild(tw);
+  }
+  return card;
+}
+
+render();
+</script>
+</body>
+</html>
